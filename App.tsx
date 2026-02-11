@@ -1,10 +1,11 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, LayoutGrid, BarChart3, Trash2, CheckCircle2, XCircle, Trophy, Flame, ChevronRight, RotateCcw, Award, History, Search, AlertCircle, Play, X, Loader2, Swords, Share2, Copy, Check, User, Clock, Calendar, ChevronDown, Volume2 } from 'lucide-react';
+import { Plus, LayoutGrid, BarChart3, Trash2, CheckCircle2, XCircle, Trophy, Flame, ChevronRight, RotateCcw, Award, History, Search, AlertCircle, Play, X, Loader2, Swords, Share2, Copy, Check, User, Clock, Calendar, ChevronDown, Volume2, Shield } from 'lucide-react';
 import { Word, QuizQuestion, UserStats, Tab, QuizOption } from './types';
 import AuthView from './AuthView';
 import ProfileView from './ProfileView';
 import LeaderboardView from './LeaderboardView';
+import AdminView from './AdminView';
 
 /**
  * MUHIM: 
@@ -15,6 +16,7 @@ import LeaderboardView from './LeaderboardView';
 const API_BASE = window.location.origin;
 
 const App: React.FC = () => {
+  const ADMIN_IDS = [6395412600]; // Admin bo'ladigan ID raqamlar
   const [activeTab, setActiveTab] = useState<Tab>('add');
   const [words, setWords] = useState<Word[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -967,6 +969,10 @@ const App: React.FC = () => {
               />
             )}
           </div>
+        ) : activeTab === 'admin' ? (
+          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <AdminView userId={userId} apiBase={API_BASE} />
+          </div>
         ) : activeTab === 'leaderboard' ? (
           <LeaderboardView userId={userId} apiBase={API_BASE} />
         ) : (
@@ -1063,9 +1069,9 @@ const App: React.FC = () => {
             <div
               className="absolute inset-y-1 bg-amber-500/10 border border-amber-500/30 rounded-xl transition-all duration-300 ease-out"
               style={{
-                width: 'calc((100% - 8px) / 5)',
+                width: `calc((100% - 8px) / ${ADMIN_IDS.includes(userId) ? 6 : 5})`,
                 left: '4px',
-                transform: `translateX(calc(${activeTab === 'add' ? 0 : activeTab === 'history' ? 1 : activeTab === 'leaderboard' ? 2 : activeTab === 'quiz' ? 3 : 4} * 100%))`
+                transform: `translateX(calc(${activeTab === 'add' ? 0 : activeTab === 'history' ? 1 : activeTab === 'leaderboard' ? 2 : activeTab === 'quiz' ? 3 : activeTab === 'profile' ? 4 : 5} * 100%))`
               }}
             />
             <button onClick={() => setActiveTab('add')} className={`flex-1 flex flex-col items-center justify-center gap-1 py-3 text-[10px] font-bold z-10 transition-colors ${activeTab === 'add' ? 'text-amber-500' : 'text-neutral-500'}`}>
@@ -1083,6 +1089,11 @@ const App: React.FC = () => {
             <button onClick={() => setActiveTab('profile')} className={`flex-1 flex flex-col items-center justify-center gap-1 py-3 text-[10px] font-bold z-10 transition-colors ${activeTab === 'profile' ? 'text-amber-500' : 'text-neutral-500'}`}>
               <User size={18} /> PROFIL
             </button>
+            {ADMIN_IDS.includes(userId) && (
+              <button onClick={() => setActiveTab('admin')} className={`flex-1 flex flex-col items-center justify-center gap-1 py-3 text-[10px] font-bold z-10 transition-colors ${activeTab === 'admin' ? 'text-amber-500' : 'text-neutral-500'}`}>
+                <Shield size={18} /> ADMIN
+              </button>
+            )}
           </div>
         </nav>
       )}

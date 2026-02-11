@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 # --- DATABASE SETUP (PostgreSQL) ---
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:password@localhost:5432/quiz_db")
+ADMIN_IDS = [int(i.strip()) for i in os.getenv("ADMIN_IDS", "6395412600").split(",") if i.strip()]
 
 # Ba'zi cloud platformalar 'postgres://' beradi, SQLAlchemy 'postgresql://' talab qiladi
 if DATABASE_URL.startswith("postgres://"):
@@ -123,6 +124,10 @@ class AuthResponse(BaseModel):
     unique_id: str
     username: str
 
+class BroadcastRequest(BaseModel):
+    message: str
+    admin_id: int
+
 def generate_unique_id():
     """USR-XXXXXX formatida unikal ID yaratadi"""
     chars = string.ascii_uppercase + string.digits
@@ -143,6 +148,59 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# --- ADMIN ENDPOINTS ---
+@app.get("/api/admin/stats")
+async def get_admin_stats(user_id: int, db: Session = Depends(get_db)):
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Forbidden: Admin access only")
+    
+    total_users = db.query(DBUser).count()
+    total_words = db.query(DBWord).count()
+    users_with_words = db.query(DBWord.user_id).distinct().count()
+    
+    return {
+        "total_users": total_users,
+        "total_words": total_words,
+        "users_with_words": users_with_words,
+        "active_rooms": len(battle_manager.active_rooms)
+    }
+
+@app.post("/api/admin/broadcast")
+async def broadcast_message(req: BroadcastRequest, db: Session = Depends(get_db)):
+    if req.admin_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Forbidden: Admin access only")
+    
+    users = db.query(DBUser).all()
+    count = 0
+    for u in users:
+        try:
+            await bot.send_message(u.user_id, req.message, parse_mode="Markdown")
+            count += 1
+            await asyncio.sleep(0.05) # Prevent bot throttling
+        except Exception as e:
+            logger.error(f"Failed to send broadcast to {u.user_id}: {e}")
+            
+    return {"status": "success", "sent_count": count}
+
+@app.get("/api/admin/users")
+async def get_admin_users(user_id: int, db: Session = Depends(get_db)):
+    if user_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Forbidden: Admin access only")
+    
+    users = db.query(DBUser).order_by(DBUser.created_at.desc()).limit(100).all()
+    result = []
+    for u in users:
+        words_count = db.query(DBWord).filter(DBWord.user_id == u.user_id).count()
+        stats = db.query(DBStats).filter(DBStats.user_id == u.user_id).first()
+        result.append({
+            "user_id": u.user_id,
+            "username": u.username,
+            "created_at": u.created_at,
+            "words_count": words_count,
+            "correct_count": stats.correct_count if stats else 0
+        })
+    return result
 
 
 @app.post("/api/auth/register", response_model=AuthResponse)

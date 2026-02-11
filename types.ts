@@ -26,4 +26,4 @@ export interface UserStats {
   totalWords: number;
 }
 
-export type Tab = 'add' | 'history' | 'quiz' | 'profile' | 'leaderboard';
+export type Tab = 'add' | 'history' | 'quiz' | 'profile' | 'leaderboard' | 'admin';
