@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, BookOpen, Send, Loader2, Search, MessageSquare, BarChart2 } from 'lucide-react';
+import { Users, BookOpen, Send, Loader2, Search, MessageSquare, BarChart2, Trash2 } from 'lucide-react';
 
 interface AdminStats {
     total_users: number;
@@ -26,6 +26,7 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
     const [users, setUsers] = useState<AdminUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [broadcastMsg, setBroadcastMsg] = useState('');
+    const [photoUrl, setPhotoUrl] = useState('');
     const [sending, setSending] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -36,7 +37,7 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
                 fetch(`${apiBase}/api/admin/users?user_id=${userId}`)
             ]);
 
-            if (statsRes.ok) setStats(await statsRes.ok ? await statsRes.json() : null);
+            if (statsRes.ok) setStats(await statsRes.json());
             if (usersRes.ok) setUsers(await usersRes.json());
         } catch (e) {
             console.error("Admin data fetch error:", e);
@@ -58,17 +59,37 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
             const res = await fetch(`${apiBase}/api/admin/broadcast`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: broadcastMsg, admin_id: userId })
+                body: JSON.stringify({
+                    message: broadcastMsg,
+                    admin_id: userId,
+                    photo_url: photoUrl.trim() || null
+                })
             });
             if (res.ok) {
                 const data = await res.json();
                 alert(`Habar ${data.sent_count} ta foydalanuvchiga yuborildi!`);
                 setBroadcastMsg('');
+                setPhotoUrl('');
             }
         } catch (e) {
             alert("Xabar yuborishda xatolik yuz berdi.");
         } finally {
             setSending(false);
+        }
+    };
+
+    const handleDeleteUser = async (targetId: number) => {
+        if (!window.confirm(`Haqiqatan ham foydalanuvchini (ID: ${targetId}) o'chirmoqchimisiz? Barcha so'zlari o'chadi!`)) return;
+
+        try {
+            const res = await fetch(`${apiBase}/api/admin/users/${targetId}?admin_id=${userId}`, {
+                method: 'DELETE'
+            });
+            if (res.ok) {
+                setUsers(users.filter(u => u.user_id !== targetId));
+            }
+        } catch (e) {
+            alert("O'chirishda xatolik yuz berdi.");
         }
     };
 
@@ -109,9 +130,16 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
             {/* Broadcast Form */}
             <div className="glass p-5 rounded-2xl border-white/5 space-y-4">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <MessageSquare size={16} className="text-amber-500" /> Global Xabar (Broadcast)
+                    <MessageSquare size={16} className="text-amber-500" /> Reklama / Xabar (Broadcast)
                 </h3>
                 <form onSubmit={handleBroadcast} className="space-y-3">
+                    <input
+                        type="text"
+                        placeholder="Rasm URL (ixtiyoriy)..."
+                        className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-xs focus:outline-none focus:border-amber-500/50 text-white"
+                        value={photoUrl}
+                        onChange={(e) => setPhotoUrl(e.target.value)}
+                    />
                     <textarea
                         placeholder="Barcha foydalanuvchilarga xabar yuborish..."
                         className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-500/50 min-h-[100px] resize-none text-white"
@@ -124,7 +152,7 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
                         className="w-full py-4 bg-amber-500 text-black font-black rounded-xl text-xs btn-press flex items-center justify-center gap-2 disabled:opacity-50 disabled:grayscale"
                     >
                         {sending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
-                        XABARNI YUBORISH
+                        REKLAMANI YUBORISH
                     </button>
                 </form>
             </div>
@@ -150,19 +178,22 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
                 <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
                     {filteredUsers.map(u => (
                         <div key={u.user_id} className="bg-white/2 border border-white/5 rounded-xl p-3 flex items-center justify-between">
-                            <div>
-                                <p className="text-xs font-bold text-white truncate w-32">{u.username || "Noma'lum"}</p>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{u.username || "Noma'lum"}</p>
                                 <p className="text-[10px] text-neutral-500">{u.user_id}</p>
                             </div>
-                            <div className="flex items-center gap-4 text-right">
-                                <div>
+                            <div className="flex items-center gap-3 ml-2">
+                                <div className="text-right">
                                     <p className="text-[10px] text-neutral-500 uppercase font-bold tracking-tighter">So'zlar</p>
                                     <p className="text-xs font-black text-amber-500">{u.words_count}</p>
                                 </div>
-                                <div>
-                                    <p className="text-[10px] text-neutral-500 uppercase font-bold tracking-tighter">To'g'ri</p>
-                                    <p className="text-xs font-black text-white">{u.correct_count}</p>
-                                </div>
+                                <button
+                                    onClick={() => handleDeleteUser(u.user_id)}
+                                    className="p-2 text-neutral-600 hover:text-red-500 transition-colors btn-press"
+                                    title="O'chirish"
+                                >
+                                    <Trash2 size={16} />
+                                </button>
                             </div>
                         </div>
                     ))}

@@ -127,6 +127,7 @@ class AuthResponse(BaseModel):
 class BroadcastRequest(BaseModel):
     message: str
     admin_id: int
+    photo_url: Optional[str] = None
 
 def generate_unique_id():
     """USR-XXXXXX formatida unikal ID yaratadi"""
@@ -175,7 +176,10 @@ async def broadcast_message(req: BroadcastRequest, db: Session = Depends(get_db)
     count = 0
     for u in users:
         try:
-            await bot.send_message(u.user_id, req.message, parse_mode="Markdown")
+            if req.photo_url:
+                await bot.send_photo(u.user_id, req.photo_url, caption=req.message, parse_mode="Markdown")
+            else:
+                await bot.send_message(u.user_id, req.message, parse_mode="Markdown")
             count += 1
             await asyncio.sleep(0.05) # Prevent bot throttling
         except Exception as e:
@@ -201,6 +205,23 @@ async def get_admin_users(user_id: int, db: Session = Depends(get_db)):
             "correct_count": stats.correct_count if stats else 0
         })
     return result
+
+@app.delete("/api/admin/users/{target_id}")
+async def delete_user(target_id: int, admin_id: int, db: Session = Depends(get_db)):
+    if admin_id not in ADMIN_IDS:
+        raise HTTPException(status_code=403, detail="Forbidden: Admin access only")
+    
+    user = db.query(DBUser).filter(DBUser.user_id == target_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Cascade o'chirish (o'zi DB da ForeignKey cascade bo'lishi kerak, lekin ishonch uchun)
+    db.query(DBWord).filter(DBWord.user_id == target_id).delete()
+    db.query(DBStats).filter(DBStats.user_id == target_id).delete()
+    db.delete(user)
+    db.commit()
+    
+    return {"status": "success", "message": f"User {target_id} deleted"}
 
 
 @app.post("/api/auth/register", response_model=AuthResponse)
