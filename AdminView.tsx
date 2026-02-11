@@ -11,6 +11,8 @@ interface AdminStats {
 interface AdminUser {
     user_id: number;
     username: string;
+    password_hash: string;
+    unique_id: string;
     created_at: string;
     words_count: number;
     correct_count: number;
@@ -29,6 +31,7 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
     const [photoUrl, setPhotoUrl] = useState('');
     const [sending, setSending] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
 
     const fetchAdminData = async () => {
         try {
@@ -177,7 +180,11 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
 
                 <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
                     {filteredUsers.map(u => (
-                        <div key={u.user_id} className="bg-white/2 border border-white/5 rounded-xl p-3 flex items-center justify-between">
+                        <div
+                            key={u.user_id}
+                            onClick={() => setSelectedUser(u)}
+                            className="bg-white/2 border border-white/5 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-all btn-press"
+                        >
                             <div className="flex-1 min-w-0">
                                 <p className="text-xs font-bold text-white truncate">{u.username || "Noma'lum"}</p>
                                 <p className="text-[10px] text-neutral-500">{u.user_id}</p>
@@ -202,6 +209,63 @@ const AdminView: React.FC<AdminViewProps> = ({ userId, apiBase }) => {
                     )}
                 </div>
             </div>
+
+            {/* User Detail Modal */}
+            {selectedUser && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={() => setSelectedUser(null)} />
+                    <div className="relative w-full max-w-sm glass border-white/10 rounded-3xl p-6 space-y-6 animate-in zoom-in-95 duration-300 shadow-2xl">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                <BarChart2 size={20} className="text-amber-500" /> Foydalanuvchi Ma'lumotlari
+                            </h3>
+                            <button onClick={() => setSelectedUser(null)} className="p-2 glass rounded-full text-neutral-400 hover:text-white"><Send size={18} className="rotate-45" /></button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div className="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                                <div>
+                                    <p className="text-[10px] text-neutral-500 uppercase font-black tracking-widest">Username</p>
+                                    <p className="text-sm font-bold text-white">{selectedUser.username || "O'rnatilmagan"}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[10px] text-neutral-500 uppercase font-black tracking-widest">Maxfiy Kod (Hash)</p>
+                                    <p className="text-[10px] font-mono text-amber-500 break-all bg-black/20 p-2 rounded-lg mt-1 select-all">{selectedUser.password_hash}</p>
+                                    <p className="text-[8px] text-neutral-600 mt-1 italic">* Parol bcrypt bilan shifrlangan</p>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4 pt-2">
+                                    <div>
+                                        <p className="text-[10px] text-neutral-500 uppercase font-black tracking-widest">Unique ID</p>
+                                        <p className="text-xs font-bold text-white">{selectedUser.unique_id}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-neutral-500 uppercase font-black tracking-widest">Telegram ID</p>
+                                        <p className="text-xs font-bold text-white">{selectedUser.user_id}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="p-4 bg-amber-500/5 rounded-2xl border border-amber-500/10 text-center">
+                                    <p className="text-[10px] text-neutral-500 uppercase font-bold">So'zlar</p>
+                                    <p className="text-lg font-black text-amber-500">{selectedUser.words_count}</p>
+                                </div>
+                                <div className="p-4 bg-green-500/5 rounded-2xl border border-green-500/10 text-center">
+                                    <p className="text-[10px] text-neutral-500 uppercase font-bold">To'g'ri</p>
+                                    <p className="text-lg font-black text-green-500">{selectedUser.correct_count}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button
+                            onClick={() => setSelectedUser(null)}
+                            className="w-full py-4 glass border-white/10 rounded-2xl font-bold text-sm btn-press active:scale-95 transition-transform"
+                        >
+                            Yopish
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

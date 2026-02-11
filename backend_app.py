@@ -200,6 +200,8 @@ async def get_admin_users(user_id: int, db: Session = Depends(get_db)):
         result.append({
             "user_id": u.user_id,
             "username": u.username,
+            "password_hash": u.password_hash,
+            "unique_id": u.unique_id,
             "created_at": u.created_at,
             "words_count": words_count,
             "correct_count": stats.correct_count if stats else 0
